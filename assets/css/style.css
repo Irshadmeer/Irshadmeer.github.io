@@ -90,6 +90,12 @@ body {
   opacity: 1;
 }
 
+.header-affiliations .affiliations a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
 /* =========================
    Top menu
    ========================= */
