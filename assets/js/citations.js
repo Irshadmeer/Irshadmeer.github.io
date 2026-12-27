@@ -1,30 +1,19 @@
-// Fills the "Cited by" box with live citation metrics from OpenAlex.
-// The numbers already in the HTML are the fallback if the request fails.
+// Draws the citations-per-year chart in the "Cited by" box from OpenAlex.
+// The table above it holds Google Scholar numbers and is edited by hand.
 (function () {
   const box = document.querySelector(".cite-box");
   if (!box) return;
 
-  const orcid = box.dataset.orcid;
-  const since = Number(box.dataset.since);
-  const api = "https://api.openalex.org";
+  const chart = box.querySelector(".cite-chart");
+  const caption = box.querySelector(".cite-chart-source");
+  if (!chart) return;
 
-  const set = (key, value) => {
-    const el = box.querySelector(`[data-k="${key}"]`);
-    if (el) el.textContent = value;
+  const hide = () => {
+    chart.hidden = true;
+    if (caption) caption.hidden = true;
   };
 
-  const hIndex = (counts) =>
-    counts
-      .slice()
-      .sort((a, b) => b - a)
-      .filter((c, i) => c >= i + 1).length;
-
-  const i10 = (counts) => counts.filter((c) => c >= 10).length;
-
-  function drawChart(byYear) {
-    const chart = box.querySelector(".cite-chart");
-    if (!chart) return;
-
+  function draw(byYear) {
     const thisYear = new Date().getFullYear();
     const years = [];
     for (let y = thisYear - 7; y <= thisYear; y++) years.push(y);
@@ -49,38 +38,14 @@
     });
   }
 
-  async function load() {
-    const [author, works] = await Promise.all([
-      fetch(`${api}/authors/orcid:${orcid}`).then((r) => r.json()),
-      fetch(
-        `${api}/works?filter=author.orcid:${orcid}&per-page=200&select=cited_by_count,counts_by_year`
-      ).then((r) => r.json()),
-    ]);
-
-    const stats = author.summary_stats || {};
-    set("c-all", author.cited_by_count);
-    set("h-all", stats.h_index);
-    set("i10-all", stats.i10_index);
-
-    const recent = works.results.map((w) =>
-      w.counts_by_year
-        .filter((c) => c.year >= since)
-        .reduce((sum, c) => sum + c.cited_by_count, 0)
-    );
-    set("c-since", recent.reduce((a, b) => a + b, 0));
-    set("h-since", hIndex(recent));
-    set("i10-since", i10(recent));
-
-    const byYear = {};
-    (author.counts_by_year || []).forEach((c) => {
-      byYear[c.year] = c.cited_by_count;
-    });
-    drawChart(byYear);
-  }
-
-  load().catch(() => {
-    // Keep the saved numbers; the chart stays hidden.
-    const chart = box.querySelector(".cite-chart");
-    if (chart) chart.hidden = true;
-  });
+  fetch(`https://api.openalex.org/authors/orcid:${box.dataset.orcid}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((author) => {
+      const byYear = {};
+      (author.counts_by_year || []).forEach((c) => {
+        byYear[c.year] = c.cited_by_count;
+      });
+      draw(byYear);
+    })
+    .catch(hide);
 })();
